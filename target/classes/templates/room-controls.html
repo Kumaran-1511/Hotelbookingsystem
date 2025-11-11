@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle}">Smart Room Controls</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .control-card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        .control-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+        .slider-container {
+            padding: 20px;
+        }
+        .preset-btn {
+            transition: all 0.3s ease;
+        }
+        .preset-btn:hover {
+            transform: scale(1.05);
+        }
+        .status-badge {
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/concierge">
+                <i class="fas fa-sliders-h me-2"></i>
+                <span th:text="'Room Controls - ' + ${roomNumber}">Room Controls</span>
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link text-white" href="/concierge">
+                    <i class="fas fa-robot me-1"></i>Back to Concierge
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+        <!-- Error Message -->
+        <div class="alert alert-danger" th:if="${error}" th:text="${error}">
+            Room not found or not accessible.
+        </div>
+
+        <!-- Room Status Overview -->
+        <div class="row mb-4" th:if="${roomStatus}">
+            <div class="col-12">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Current Room Status - Room <span th:text="${roomNumber}">101</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-2">
+                                <i class="fas fa-thermometer-half fa-2x text-primary mb-2"></i>
+                                <h4 th:text="${roomStatus.temperature} + '°C'">22°C</h4>
+                                <small class="text-muted">Temperature</small>
+                            </div>
+                            <div class="col-md-2">
+                                <i class="fas fa-lightbulb fa-2x text-warning mb-2"></i>
+                                <h4 th:text="${roomStatus.lighting} + '%'">75%</h4>
+                                <small class="text-muted">Lighting</small>
+                            </div>
+                            <div class="col-md-2">
+                                <i class="fas fa-blinds fa-2x text-success mb-2"></i>
+                                <h4 th:text="${roomStatus.curtains}">Open</h4>
+                                <small class="text-muted">Curtains</small>
+                            </div>
+                            <div class="col-md-2">
+                                <i class="fas fa-music fa-2x text-info mb-2"></i>
+                                <h4 th:text="${roomStatus.music}">None</h4>
+                                <small class="text-muted">Music</small>
+                            </div>
+                            <div class="col-md-2">
+                                <i class="fas fa-robot fa-2x text-secondary mb-2"></i>
+                                <h4>
+                                    <span class="badge bg-success" th:if="${roomStatus.aiEnabled}">Active</span>
+                                    <span class="badge bg-secondary" th:unless="${roomStatus.aiEnabled}">Inactive</span>
+                                </h4>
+                                <small class="text-muted">AI Concierge</small>
+                            </div>
+                            <div class="col-md-2">
+                                <i class="fas fa-door-open fa-2x text-dark mb-2"></i>
+                                <h4 th:text="${roomStatus.roomType}">DELUXE</h4>
+                                <small class="text-muted">Room Type</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panels -->
+        <div class="row">
+            <!-- Temperature Control -->
+            <div class="col-md-6">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-thermometer-half me-2"></i>Temperature Control</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="slider-container">
+                            <input type="range" class="form-range" id="temperatureSlider" 
+                                   min="16" max="30" step="0.5"
+                                   th:attr="value=${roomStatus.temperature}">
+                            <div class="d-flex justify-content-between">
+                                <small>16°C</small>
+                                <strong id="temperatureValue" th:text="${roomStatus.temperature} + '°C'">22°C</strong>
+                                <small>30°C</small>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary w-100" onclick="adjustTemperature()">
+                            <i class="fas fa-sync-alt me-2"></i>Apply Temperature
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lighting Control -->
+            <div class="col-md-6">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Lighting Control</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="slider-container">
+                            <input type="range" class="form-range" id="lightingSlider" 
+                                   min="0" max="100" step="5"
+                                   th:attr="value=${roomStatus.lighting}">
+                            <div class="d-flex justify-content-between">
+                                <small>0%</small>
+                                <strong id="lightingValue" th:text="${roomStatus.lighting} + '%'">75%</strong>
+                                <small>100%</small>
+                            </div>
+                        </div>
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-outline-warning" onclick="setLighting(0)">Off</button>
+                            <button type="button" class="btn btn-outline-warning" onclick="setLighting(30)">Dim</button>
+                            <button type="button" class="btn btn-outline-warning" onclick="setLighting(75)">Medium</button>
+                            <button type="button" class="btn btn-outline-warning" onclick="setLighting(100)">Bright</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Curtains Control -->
+            <div class="col-md-6">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-blinds me-2"></i>Curtains Control</h5>
+                    </div>
+                    <div class="card-body text-center">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-success btn-lg" onclick="controlCurtains(true)">
+                                <i class="fas fa-expand me-2"></i>Open Curtains
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-lg" onclick="controlCurtains(false)">
+                                <i class="fas fa-compress me-2"></i>Close Curtains
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Music Control -->
+            <div class="col-md-6">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-music me-2"></i>Music Control</h5>
+                    </div>
+                    <div class="card-body">
+                        <select class="form-select mb-3" id="musicSelect">
+                            <option value="None">No Music</option>
+                            <option value="Jazz">Smooth Jazz</option>
+                            <option value="Classical">Classical Music</option>
+                            <option value="Ambient">Ambient Sounds</option>
+                            <option value="Nature">Nature Sounds</option>
+                            <option value="Lounge">Lounge Music</option>
+                            <option value="Custom">Custom Playlist</option>
+                        </select>
+                        <button class="btn btn-info w-100" onclick="controlMusic()">
+                            <i class="fas fa-play me-2"></i>Play Music
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Room Presets -->
+            <div class="col-12">
+                <div class="card control-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-magic me-2"></i>Smart Room Presets</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-primary w-100 preset-btn p-3" onclick="applyPreset('wakeup')">
+                                    <i class="fas fa-sun fa-2x mb-2"></i><br>
+                                    Wake Up Mode<br>
+                                    <small class="text-muted">Bright & Energizing</small>
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-success w-100 preset-btn p-3" onclick="applyPreset('work')">
+                                    <i class="fas fa-laptop fa-2x mb-2"></i><br>
+                                    Work Mode<br>
+                                    <small class="text-muted">Focused & Productive</small>
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-warning w-100 preset-btn p-3" onclick="applyPreset('relax')">
+                                    <i class="fas fa-couch fa-2x mb-2"></i><br>
+                                    Relax Mode<br>
+                                    <small class="text-muted">Calm & Comfortable</small>
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-secondary w-100 preset-btn p-3" onclick="applyPreset('sleep')">
+                                    <i class="fas fa-moon fa-2x mb-2"></i><br>
+                                    Sleep Mode<br>
+                                    <small class="text-muted">Dark & Quiet</small>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="btn-group" role="group">
+                            <button class="btn btn-outline-primary" onclick="executeVoiceCommand('Set temperature to 22 degrees')">
+                                Optimal Temp
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="executeVoiceCommand('Dim the lights')">
+                                Dim Lights
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="executeVoiceCommand('Play jazz music')">
+                                Jazz Music
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="executeVoiceCommand('Open curtains')">
+                                Open All
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="resetRoom()">
+                                Reset Room
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Alert -->
+    <div id="resultAlert" class="alert alert-dismissible fade show" style="display: none; position: fixed; top: 20px; right: 20px; z-index: 1050;">
+        <span id="alertMessage"></span>
+        <button type="button" class="btn-close" onclick="hideAlert()"></button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const roomNumber = document.querySelector('[th\\:text*="roomNumber"]')?.textContent || '101';
+
+        // Initialize sliders
+        document.getElementById('temperatureSlider').addEventListener('input', function() {
+            document.getElementById('temperatureValue').textContent = this.value + '°C';
+        });
+
+        document.getElementById('lightingSlider').addEventListener('input', function() {
+            document.getElementById('lightingValue').textContent = this.value + '%';
+        });
+
+        // Control functions
+        async function adjustTemperature() {
+            const temperature = document.getElementById('temperatureSlider').value;
+            await sendControlRequest('temperature', temperature);
+        }
+
+        function setLighting(level) {
+            document.getElementById('lightingSlider').value = level;
+            document.getElementById('lightingValue').textContent = level + '%';
+            sendControlRequest('lighting', level.toString());
+        }
+
+        async function controlCurtains(open) {
+            await sendControlRequest('curtains', open.toString());
+        }
+
+        async function controlMusic() {
+            const musicType = document.getElementById('musicSelect').value;
+            await sendControlRequest('music', musicType);
+        }
+
+        async function applyPreset(preset) {
+            await sendControlRequest('preset', preset);
+        }
+
+        async function executeVoiceCommand(command) {
+            try {
+                const response = await fetch('/concierge/voice-command', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        command: command,
+                        roomNumber: roomNumber
+                    })
+                });
+
+                const result = await response.json();
+                showAlert(result.success ? result.response : result.error, result.success ? 'success' : 'danger');
+                
+                if (result.success) {
+                    // Reload page to update status
+                    setTimeout(() => location.reload(), 2000);
+                }
+            } catch (error) {
+                showAlert('Failed to execute command: ' + error.message, 'danger');
+            }
+        }
+
+        async function resetRoom() {
+            // Reset to default settings
+            await sendControlRequest('temperature', '22');
+            await sendControlRequest('lighting', '75');
+            await sendControlRequest('curtains', 'true');
+            await sendControlRequest('music', 'None');
+            showAlert('Room settings reset to default', 'info');
+            
+            // Reload page after reset
+            setTimeout(() => location.reload(), 2000);
+        }
+
+        // Generic control request function
+        async function sendControlRequest(controlType, value) {
+            try {
+                const response = await fetch('/concierge/room-control', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        roomNumber: roomNumber,
+                        controlType: controlType,
+                        value: value
+                    })
+                });
+
+                const result = await response.json();
+                showAlert(result.success ? result.message : result.error, result.success ? 'success' : 'danger');
+                
+                if (result.success) {
+                    // Update local display
+                    setTimeout(() => location.reload(), 1000);
+                }
+            } catch (error) {
+                showAlert('Failed to control room: ' + error.message, 'danger');
+            }
+        }
+
+        // Alert functions
+        function showAlert(message, type) {
+            const alert = document.getElementById('resultAlert');
+            const alertMessage = document.getElementById('alertMessage');
+            
+            alert.className = `alert alert-${type} alert-dismissible fade show`;
+            alertMessage.textContent = message;
+            alert.style.display = 'block';
+            
+            // Auto hide after 5 seconds
+            setTimeout(hideAlert, 5000);
+        }
+
+        function hideAlert() {
+            document.getElementById('resultAlert').style.display = 'none';
+        }
+
+        // Initialize music select based on current room status
+        const currentMusic = document.querySelector('[th\\:text*="roomStatus.music"]')?.textContent || 'None';
+        document.getElementById('musicSelect').value = currentMusic;
+    </script>
+</body>
+</html>

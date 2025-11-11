@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Your Stay - AI Hotel System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .room-card {
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .room-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+        .available {
+            border-left: 4px solid #28a745;
+        }
+        .unavailable {
+            border-left: 4px solid #dc3545;
+            opacity: 0.7;
+        }
+        .booking-form {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            position: sticky;
+            top: 20px;
+        }
+        .feature-badge {
+            font-size: 0.75rem;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .nav-brand {
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+        .room-type-standard { background-color: #198754; }
+        .room-type-deluxe { background-color: #0dcaf0; }
+        .room-type-suite { background-color: #ffc107; color: #000; }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand nav-brand" href="/">
+                <i class="fas fa-hotel me-2"></i>AI Hotel System
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <div class="navbar-nav ms-auto">
+                    <a class="nav-link" href="/">Home</a>
+                    <a class="nav-link" href="/rooms">Rooms</a>
+                    <a class="nav-link active" href="/booking">Book Now</a>
+                    <a class="nav-link" href="/concierge">AI Concierge</a>
+                    <a class="nav-link" href="/about">About</a>
+                    <a class="nav-link" href="/contact">Contact</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+        <!-- Page Header -->
+        <div class="row mb-4">
+            <div class="col-12 text-center">
+                <h1>Book Your Stay</h1>
+                <p class="lead">Experience the future of hospitality with our AI-enhanced rooms</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Available Rooms Section -->
+            <div class="col-lg-8">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>Available Rooms</h2>
+                    <span class="badge bg-primary" th:text="'Available: ' + ${rooms != null ? rooms.size() : 0}">Available: 0</span>
+                </div>
+                
+                <!-- Error Message -->
+                <div class="alert alert-warning" th:if="${error}" th:text="${error}">
+                    Loading rooms... Please refresh in a moment.
+                </div>
+
+                <!-- Loading Message -->
+                <div class="alert alert-info" th:if="${rooms == null or rooms.empty}">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <span>Loading available rooms...</span>
+                    </div>
+                </div>
+
+                <!-- Rooms Grid -->
+                <div class="row" th:if="${rooms != null and not rooms.empty}">
+                    <div class="col-md-6" th:each="room : ${rooms}">
+                        <div class="card room-card" th:classappend="${room.available} ? 'available' : 'unavailable'">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h5 class="card-title mb-0" th:text="'Room ' + ${room.roomNumber}">Room 101</h5>
+                                    <!-- Fixed room type badge -->
+                                    <span class="badge" 
+                                          th:classappend="${room.roomType?.name() == 'DELUXE'} ? 'room-type-deluxe' : 
+                                                         (${room.roomType?.name() == 'SUITE'} ? 'room-type-suite' : 'room-type-standard')"
+                                          th:text="${room.roomType}">STANDARD</span>
+                                </div>
+                                
+                                <p class="card-text text-muted small" th:text="${room.description != null} ? ${room.description} : 'Comfortable room with AI concierge'">
+                                    Room description
+                                </p>
+                                
+                                <!-- Room Features -->
+                                <div class="mb-3">
+                                    <span class="badge bg-light text-dark feature-badge">
+                                        <i class="fas fa-thermometer-half me-1"></i>
+                                        <span th:text="${room.temperature != null} ? ${room.temperature + '°C'} : '22°C'">22°C</span>
+                                    </span>
+                                    <span class="badge bg-light text-dark feature-badge">
+                                        <i class="fas fa-lightbulb me-1"></i>
+                                        <span th:text="${room.lightingLevel != null} ? ${room.lightingLevel + '%'} : '75%'">75%</span>
+                                    </span>
+                                    <span class="badge bg-light text-dark feature-badge">
+                                        <i class="fas fa-blinds me-1"></i>
+                                        <span th:text="${room.curtainsOpen != null and room.curtainsOpen} ? 'Open' : 'Closed'">Open</span>
+                                    </span>
+                                    <span class="badge bg-light text-dark feature-badge" th:if="${room.aiConciergeActive != null and room.aiConciergeActive}">
+                                        <i class="fas fa-robot me-1"></i>AI Enabled
+                                    </span>
+                                </div>
+                                
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong class="text-primary" 
+                                            th:text="'$' + ${#numbers.formatDecimal(room.pricePerNight != null ? room.pricePerNight : 199.99, 1, 2)} + '/night'">
+                                        $199.99/night
+                                    </strong>
+                                    <div>
+                                        <span class="badge bg-success" th:if="${room.available}">Available</span>
+                                        <span class="badge bg-danger" th:unless="${room.available}">Booked</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- FIXED: Using data attributes instead of complex th:onclick -->
+                                <button th:if="${room.available}" 
+                                        class="btn btn-primary btn-sm mt-3 w-100 room-select-btn"
+                                        th:data-room-number="${room.roomNumber}"
+                                        th:data-room-price="${room.pricePerNight != null ? room.pricePerNight : 199.99}">
+                                    <i class="fas fa-check me-2"></i>Select Room
+                                </button>
+                                
+                                <button th:unless="${room.available}" 
+                                        class="btn btn-secondary btn-sm mt-3 w-100" disabled>
+                                    <i class="fas fa-times me-2"></i>Not Available
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Demo Rooms Quick Select -->
+                <div class="card mt-4" th:if="${rooms == null or rooms.empty}">
+                    <div class="card-body">
+                        <h5 class="card-title">Demo Rooms Available</h5>
+                        <p class="card-text">Try these demo room numbers for testing:</p>
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary" onclick="quickSelectRoom('101')">Room 101</button>
+                            <button type="button" class="btn btn-outline-primary" onclick="quickSelectRoom('102')">Room 102</button>
+                            <button type="button" class="btn btn-outline-primary" onclick="quickSelectRoom('201')">Room 201</button>
+                            <button type="button" class="btn btn-outline-primary" onclick="quickSelectRoom('202')">Room 202</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Form -->
+            <div class="col-lg-4">
+                <div class="booking-form">
+                    <h4 class="mb-4">
+                        <i class="fas fa-calendar-check me-2"></i>Make a Reservation
+                    </h4>
+                    
+                    <form id="bookingForm" novalidate>
+                        <div class="mb-3">
+                            <label for="userId" class="form-label">User ID *</label>
+                            <input type="number" class="form-control" id="userId" required 
+                                   placeholder="Enter your user ID" min="1" max="10" value="1">
+                            <div class="form-text">Demo users: 1, 2, 3, or 4</div>
+                            <div class="invalid-feedback">Please enter a valid user ID (1-10)</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="roomNumber" class="form-label">Selected Room *</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="roomNumber" readonly 
+                                       placeholder="Select a room from the list" required>
+                                <button type="button" class="btn btn-outline-secondary" onclick="clearRoomSelection()">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <div class="invalid-feedback">Please select a room first</div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="checkInDate" class="form-label">Check-in Date *</label>
+                                <input type="date" class="form-control" id="checkInDate" required>
+                                <div class="invalid-feedback">Please select check-in date</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="checkOutDate" class="form-label">Check-out Date *</label>
+                                <input type="date" class="form-control" id="checkOutDate" required>
+                                <div class="invalid-feedback">Please select check-out date</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="numberOfGuests" class="form-label">Number of Guests *</label>
+                            <select class="form-select" id="numberOfGuests" required>
+                                <option value="">Select guests...</option>
+                                <option value="1">1 Guest</option>
+                                <option value="2" selected>2 Guests</option>
+                                <option value="3">3 Guests</option>
+                                <option value="4">4 Guests</option>
+                            </select>
+                            <div class="invalid-feedback">Please select number of guests</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="specialRequests" class="form-label">Special Requests</label>
+                            <textarea class="form-control" id="specialRequests" rows="3" 
+                                      placeholder="Any special requests, preferences, or accessibility needs..."></textarea>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="aiConcierge" checked>
+                                <label class="form-check-label" for="aiConcierge">
+                                    <i class="fas fa-robot me-1"></i>Enable AI Concierge for my stay
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Price Summary -->
+                        <div class="card bg-light mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Price Summary</h6>
+                                <div class="d-flex justify-content-between">
+                                    <span>Room price:</span>
+                                    <span id="roomPrice">$0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Nights:</span>
+                                    <span id="nightsCount">0</span>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between fw-bold">
+                                    <span>Total:</span>
+                                    <span id="totalPrice">$0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100 py-2">
+                            <i class="fas fa-calendar-check me-2"></i>Complete Booking
+                        </button>
+                    </form>
+                    
+                    <div id="bookingResult" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-4 mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>AI Hotel System</h5>
+                    <p>Experience the future of hospitality with our revolutionary AI-powered hotel booking system.</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <p>&copy; 2025 AI Hotel System. All rights reserved.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Global variables
+        let selectedRoomPrice = 0;
+        let selectedRoomNumber = '';
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDates();
+            setupEventListeners();
+            updatePriceSummary();
+            
+            // Add event listeners to room selection buttons
+            document.querySelectorAll('.room-select-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const roomNumber = this.getAttribute('data-room-number');
+                    const roomPrice = parseFloat(this.getAttribute('data-room-price'));
+                    selectRoom(roomNumber, roomPrice);
+                });
+            });
+        });
+
+        // Initialize date inputs
+        function initializeDates() {
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            
+            const checkInDate = document.getElementById('checkInDate');
+            const checkOutDate = document.getElementById('checkOutDate');
+            
+            checkInDate.min = formatDate(tomorrow);
+            checkOutDate.min = formatDate(tomorrow);
+            
+            // Set default dates (tomorrow for check-in, day after for check-out)
+            const defaultCheckIn = new Date(tomorrow);
+            const defaultCheckOut = new Date(tomorrow);
+            defaultCheckOut.setDate(defaultCheckOut.getDate() + 2);
+            
+            checkInDate.value = formatDate(defaultCheckIn);
+            checkOutDate.value = formatDate(defaultCheckOut);
+            
+            updatePriceSummary();
+        }
+
+        // Format date as YYYY-MM-DD
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Date change listeners
+            document.getElementById('checkInDate').addEventListener('change', updatePriceSummary);
+            document.getElementById('checkOutDate').addEventListener('change', updatePriceSummary);
+            
+            // Form submission
+            document.getElementById('bookingForm').addEventListener('submit', handleFormSubmit);
+            
+            // Real-time validation
+            document.getElementById('userId').addEventListener('input', validateUserId);
+        }
+
+        // Room selection function
+        function selectRoom(roomNumber, price) {
+            selectedRoomNumber = roomNumber;
+            selectedRoomPrice = price;
+            
+            document.getElementById('roomNumber').value = roomNumber;
+            document.getElementById('roomNumber').classList.remove('is-invalid');
+            
+            updatePriceSummary();
+            
+            // Show success message
+            showResult(`✅ Room ${roomNumber} selected!`, 'success');
+            
+            // Scroll to booking form
+            document.querySelector('.booking-form').scrollIntoView({ 
+                behavior: 'smooth', 
+                block: 'start' 
+            });
+        }
+
+        // Quick select for demo
+        function quickSelectRoom(roomNumber) {
+            selectRoom(roomNumber, getDemoRoomPrice(roomNumber));
+        }
+
+        function getDemoRoomPrice(roomNumber) {
+            const prices = {
+                '101': 199.99,
+                '102': 249.99,
+                '201': 399.99,
+                '202': 449.99
+            };
+            return prices[roomNumber] || 199.99;
+        }
+
+        // Clear room selection
+        function clearRoomSelection() {
+            selectedRoomNumber = '';
+            selectedRoomPrice = 0;
+            document.getElementById('roomNumber').value = '';
+            updatePriceSummary();
+            showResult('Room selection cleared', 'info');
+        }
+
+        // Update price summary
+        function updatePriceSummary() {
+            const checkInDate = new Date(document.getElementById('checkInDate').value);
+            const checkOutDate = new Date(document.getElementById('checkOutDate').value);
+            
+            let nights = 0;
+            if (checkInDate && checkOutDate && checkOutDate > checkInDate) {
+                nights = Math.ceil((checkOutDate - checkInDate) / (1000 * 60 * 60 * 24));
+            }
+            
+            const totalPrice = selectedRoomPrice * nights;
+            
+            document.getElementById('roomPrice').textContent = `$${selectedRoomPrice.toFixed(2)}`;
+            document.getElementById('nightsCount').textContent = nights;
+            document.getElementById('totalPrice').textContent = `$${totalPrice.toFixed(2)}`;
+        }
+
+        // Validate user ID
+        function validateUserId() {
+            const userId = document.getElementById('userId');
+            if (userId.value < 1 || userId.value > 10 || userId.value === '') {
+                userId.classList.add('is-invalid');
+                return false;
+            } else {
+                userId.classList.remove('is-invalid');
+                return true;
+            }
+        }
+
+     // Handle form submission
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            // Validate form
+            if (!validateForm()) {
+                return;
+            }
+
+            const formData = {
+                userId: document.getElementById('userId').value,
+                roomNumber: document.getElementById('roomNumber').value,
+                checkInDate: document.getElementById('checkInDate').value,
+                checkOutDate: document.getElementById('checkOutDate').value,
+                numberOfGuests: document.getElementById('numberOfGuests').value,
+                specialRequests: document.getElementById('specialRequests').value
+            };
+
+            showResult('<div class="text-center"><div class="spinner-border spinner-border-sm me-2"></div>Processing booking...</div>', 'info');
+
+            try {
+                // FIXED: Using the correct endpoint
+                const response = await fetch('/booking/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showResult(`
+                        <div class="alert alert-success">
+                            <h5>🎉 Booking Confirmed!</h5>
+                            <p><strong>Booking ID:</strong> ${result.bookingId}</p>
+                            <p><strong>Total Price:</strong> $${result.totalPrice}</p>
+                            <p><strong>Room:</strong> ${formData.roomNumber}</p>
+                            <p>${result.message}</p>
+                            <div class="mt-3">
+                                <a href="/concierge" class="btn btn-success btn-sm me-2">
+                                    <i class="fas fa-robot me-1"></i>AI Concierge
+                                </a>
+                                <a href="/" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-home me-1"></i>Home
+                                </a>
+                            </div>
+                        </div>
+                    `, 'success');
+                    
+                    // Reset form
+                    resetForm();
+                } else {
+                    showResult(`
+                        <div class="alert alert-danger">
+                            <h5>❌ Booking Failed</h5>
+                            <p>${result.error}</p>
+                        </div>
+                    `, 'danger');
+                }
+            } catch (error) {
+                console.error('Booking error:', error);
+                showResult(`
+                    <div class="alert alert-danger">
+                        <h5>❌ Booking Error</h5>
+                        <p>Failed to process booking: ${error.message}</p>
+                        <small>Please check your connection and try again.</small>
+                    </div>
+                `, 'danger');
+            }
+        }
+        // Validate form
+        function validateForm() {
+            let isValid = true;
+            const form = document.getElementById('bookingForm');
+            
+            // Check required fields
+            const requiredFields = form.querySelectorAll('[required]');
+            requiredFields.forEach(field => {
+                if (!field.value.trim()) {
+                    field.classList.add('is-invalid');
+                    isValid = false;
+                } else {
+                    field.classList.remove('is-invalid');
+                }
+            });
+            
+            // Validate user ID
+            if (!validateUserId()) {
+                isValid = false;
+            }
+            
+            // Validate dates
+            const checkIn = new Date(document.getElementById('checkInDate').value);
+            const checkOut = new Date(document.getElementById('checkOutDate').value);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            if (checkIn < today) {
+                showResult('Check-in date cannot be in the past', 'danger');
+                isValid = false;
+            }
+            
+            if (checkOut <= checkIn) {
+                showResult('Check-out date must be after check-in date', 'danger');
+                isValid = false;
+            }
+            
+            return isValid;
+        }
+
+        // Reset form
+        function resetForm() {
+            document.getElementById('bookingForm').reset();
+            selectedRoomNumber = '';
+            selectedRoomPrice = 0;
+            initializeDates();
+            clearRoomSelection();
+        }
+
+        // Show result message
+        function showResult(message, type) {
+            const resultDiv = document.getElementById('bookingResult');
+            resultDiv.innerHTML = message;
+            resultDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        }
+
+        // Demo function to populate form for testing
+        function demoBooking() {
+            document.getElementById('userId').value = '1';
+            document.getElementById('roomNumber').value = '101';
+            selectRoom('101', 199.99);
+            showResult('Demo data populated! You can now test the booking.', 'info');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle}">AI Concierge</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .chat-container {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            background: #f8f9fa;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            border-radius: 20px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .user-message {
+            background: #007bff;
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+        .ai-message {
+            background: #e9ecef;
+            color: #333;
+            margin-right: auto;
+        }
+        .voice-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            font-size: 20px;
+            transition: all 0.3s ease;
+        }
+        .voice-btn.listening {
+            background: #dc3545;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .quick-command {
+            transition: all 0.3s ease;
+        }
+        .quick-command:hover {
+            transform: translateY(-2px);
+        }
+        .room-card {
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .room-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-robot me-2"></i>AI Concierge
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link text-white" href="/">
+                    <i class="fas fa-home me-1"></i>Back to Home
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-md-8 mx-auto">
+                <!-- Welcome Card -->
+                <div class="card mb-4">
+                    <div class="card-body text-center">
+                        <i class="fas fa-robot fa-4x text-primary mb-3"></i>
+                        <h3 th:text="${welcomeMessage}">Hello! I'm your AI Concierge</h3>
+                        <p class="text-muted">You can control your room, request services, or ask for information using voice or text</p>
+                    </div>
+                </div>
+
+                <!-- Room Selection -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-door-open me-2"></i>Select Your Room</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row" id="demoRooms">
+                            <!-- Rooms will be loaded by JavaScript -->
+                        </div>
+                        <div class="mt-3">
+                            <small class="text-muted">Select a room to control its environment and access AI features</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Interface -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-comments me-2"></i>AI Concierge Chat</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="chatMessages" class="chat-container">
+                            <div class="message ai-message">
+                                <strong>AI Concierge:</strong> 
+                                <span th:text="${welcomeMessage}">Hello! How can I assist you today?</span>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group mb-3">
+                            <input type="text" id="messageInput" class="form-control" 
+                                   placeholder="Type your message or voice command...">
+                            <button class="btn btn-outline-primary" type="button" id="sendMessage">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="text-center">
+                            <button id="voiceBtn" class="btn btn-danger voice-btn">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <p class="text-muted mt-2">Click and speak your command</p>
+                        </div>
+
+                        <!-- Quick Commands -->
+                        <div class="mt-4">
+                            <h6>Try these commands:</h6>
+                            <div class="d-flex flex-wrap gap-2" id="quickCommands">
+                                <!-- Quick commands will be loaded by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Room Status -->
+                <div class="card" id="roomStatusCard" style="display: none;">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-sliders-h me-2"></i>Current Room Status</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="roomStatusContent">
+                            <!-- Room status will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentRoom = null;
+        let isListening = false;
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDemoRooms();
+            loadQuickCommands();
+            setupEventListeners();
+        });
+
+        // Load demo rooms
+        async function loadDemoRooms() {
+            try {
+                const response = await fetch('/concierge/demo-rooms');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const roomsContainer = document.getElementById('demoRooms');
+                    roomsContainer.innerHTML = '';
+                    
+                    Object.entries(result.demoRooms).forEach(([roomNumber, roomInfo]) => {
+                        const roomCard = `
+                            <div class="col-md-4">
+                                <div class="card room-card text-center">
+                                    <div class="card-body">
+                                        <h6>Room ${roomNumber}</h6>
+                                        <p class="text-muted small">${roomInfo.type}</p>
+                                        <button class="btn btn-primary btn-sm" onclick="selectRoom('${roomNumber}')">
+                                            Select Room
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        roomsContainer.innerHTML += roomCard;
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load demo rooms:', error);
+            }
+        }
+
+        // Load quick commands
+        function loadQuickCommands() {
+            const commands = {
+                'temperature': 'Set temperature to 22 degrees',
+                'lights_on': 'Turn on lights',
+                'lights_off': 'Turn off lights',
+                'lights_dim': 'Dim the lights',
+                'curtains_open': 'Open curtains',
+                'curtains_close': 'Close curtains',
+                'music_jazz': 'Play jazz music',
+                'music_classical': 'Play classical music',
+                'wakeup': 'Activate wake up mode',
+                'sleep': 'Activate sleep mode'
+            };
+
+            const container = document.getElementById('quickCommands');
+            container.innerHTML = '';
+
+            Object.entries(commands).forEach(([key, command]) => {
+                const button = document.createElement('button');
+                button.className = 'btn btn-outline-secondary btn-sm quick-command';
+                button.textContent = command.split(' ')[0] + '...';
+                button.setAttribute('data-command', command);
+                button.onclick = function() {
+                    document.getElementById('messageInput').value = command;
+                    sendMessage();
+                };
+                container.appendChild(button);
+            });
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Send message on button click
+            document.getElementById('sendMessage').addEventListener('click', sendMessage);
+            
+            // Send message on Enter key
+            document.getElementById('messageInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') sendMessage();
+            });
+
+            // Voice button
+            document.getElementById('voiceBtn').addEventListener('click', toggleVoiceRecognition);
+        }
+
+        // Select room
+        function selectRoom(roomNumber) {
+            currentRoom = roomNumber;
+            updateRoomStatus();
+            addMessage(`Selected Room ${roomNumber}. You can now control the room environment.`, 'ai');
+            
+            // Show room status card
+            document.getElementById('roomStatusCard').style.display = 'block';
+        }
+
+        // Update room status
+        async function updateRoomStatus() {
+            if (!currentRoom) return;
+
+            try {
+                const response = await fetch(`/concierge/room-status/${currentRoom}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const status = result.roomStatus;
+                    const statusHtml = `
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <i class="fas fa-thermometer-half fa-2x text-primary mb-2"></i>
+                                <h6>${status.temperature}°C</h6>
+                                <small>Temperature</small>
+                            </div>
+                            <div class="col-3">
+                                <i class="fas fa-lightbulb fa-2x text-warning mb-2"></i>
+                                <h6>${status.lighting}%</h6>
+                                <small>Lighting</small>
+                            </div>
+                            <div class="col-3">
+                                <i class="fas fa-blinds fa-2x text-success mb-2"></i>
+                                <h6>${status.curtains}</h6>
+                                <small>Curtains</small>
+                            </div>
+                            <div class="col-3">
+                                <i class="fas fa-music fa-2x text-info mb-2"></i>
+                                <h6>${status.music}</h6>
+                                <small>Music</small>
+                            </div>
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="/concierge/room-controls/${currentRoom}" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-cog me-1"></i>Advanced Controls
+                            </a>
+                        </div>
+                    `;
+                    document.getElementById('roomStatusContent').innerHTML = statusHtml;
+                }
+            } catch (error) {
+                console.error('Failed to update room status:', error);
+            }
+        }
+
+        // Send message function
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+
+            // Add user message to chat
+            addMessage(message, 'user');
+            input.value = '';
+
+            try {
+                const requestData = {
+                    message: message,
+                    roomNumber: currentRoom,
+                    userEmail: 'demo@hotel.com'
+                };
+
+                const response = await fetch('/concierge/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    addMessage(result.response, 'ai');
+                    
+                    // Update room status if it was a room command
+                    if (result.isRoomCommand && result.roomStatus) {
+                        currentRoom = result.roomStatus.roomNumber;
+                        updateRoomStatus();
+                    }
+                } else {
+                    addMessage("I apologize, but I'm having trouble processing your request. Please try again.", 'ai');
+                }
+            } catch (error) {
+                addMessage("I apologize, but I'm having trouble connecting right now. Please try again.", 'ai');
+            }
+        }
+
+        // Add message to chat
+        function addMessage(text, sender) {
+            const chat = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+            messageDiv.innerHTML = `<strong>${sender === 'user' ? 'You' : 'AI Concierge'}:</strong> ${text}`;
+            chat.appendChild(messageDiv);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // Voice recognition
+        function toggleVoiceRecognition() {
+            const voiceBtn = document.getElementById('voiceBtn');
+            
+            if (!isListening) {
+                // Start listening (simulated)
+                isListening = true;
+                voiceBtn.classList.add('listening');
+                voiceBtn.innerHTML = '<i class="fas fa-stop"></i>';
+                
+                // Simulate voice input
+                const command = prompt("Speak your command (simulated voice input):");
+                if (command) {
+                    document.getElementById('messageInput').value = command;
+                    sendMessage();
+                }
+                
+                // Stop listening
+                isListening = false;
+                voiceBtn.classList.remove('listening');
+                voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+            }
+        }
+    </script>
+</body>
+</html>
